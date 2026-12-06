@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+backend/.logs/
+backend/.mongodb-data/
+backend/data/local_store.json
+backend/.env
+
+# Node / Frontend
+node_modules/
+dist/
+.vite/
+frontend/test-results/
+frontend/playwright-report/
+frontend/.env
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.log
