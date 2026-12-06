@@ -135,9 +135,9 @@ export function AnalyticsPage() {
                 <Tooltip
                   contentStyle={{ borderRadius: 16, borderColor: '#EAE6DD', fontSize: 12 }}
                 />
-                <Bar dataKey="saved" name="Saved ($)" fill="#A8BFA3" radius={[8, 8, 0, 0]} />
-                <Bar dataKey="wasted" name="Wasted ($)" fill="#F4C7B8" radius={[8, 8, 0, 0]} />
-                <Bar dataKey="spent" name="Purchased ($)" fill="#C7BCEB" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="saved" name="Saved (₹)" fill="#A8BFA3" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="wasted" name="Wasted (₹)" fill="#F4C7B8" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="spent" name="Purchased (₹)" fill="#C7BCEB" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

@@ -18,6 +18,7 @@ test.describe('ShelfSense End-to-End Verification', () => {
     await expect(page.getByText("Let's keep your pantry fresh and your savings growing.")).toBeVisible()
     await expect(page.getByText('Total Items')).toBeVisible()
     await expect(page.getByText('Expiry Overview')).toBeVisible()
+    await expect(page.getByText(/₹/).first()).toBeVisible()
 
     // 2. My Pantry CRUD + Filters
     await page.getByRole('link', { name: 'My Pantry' }).click()

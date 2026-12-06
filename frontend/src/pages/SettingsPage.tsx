@@ -242,6 +242,7 @@ export function SettingsPage() {
                     onChange={(e) => setForm({ ...form, currency: e.target.value })}
                     className="w-full rounded-xl border border-[#EAE6DD] bg-[#FAF9F6] px-3.5 py-2.5 text-sm"
                   >
+                    <option value="INR">INR (₹)</option>
                     <option value="USD">USD ($)</option>
                     <option value="EUR">EUR (€)</option>
                     <option value="GBP">GBP (£)</option>

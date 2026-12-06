@@ -193,7 +193,7 @@ def compute_dashboard_and_analytics(
             {
                 "id": "sug-recipe",
                 "title": f"Cook with {names} soon",
-                "description": f"{len(expiring_groceries)} pantry item(s) expire within 3 days. Generate a quick rescue meal to save up to ${sum(float(i.get('price') or 0) for i in expiring_groceries):.2f}.",
+                "description": f"{len(expiring_groceries)} pantry item(s) expire within 3 days. Generate a quick rescue meal to save up to ₹{sum(float(i.get('price') or 0) for i in expiring_groceries):.2f}.",
                 "action_label": "Open Smart Recipes",
                 "route": "/recipes",
                 "tone": "sage",

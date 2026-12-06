@@ -46,7 +46,7 @@ def signup(payload: UserSignupRequest) -> dict:
             "profile_name": user_doc["name"],
             "household_name": user_doc["household_name"],
             "household_size": 2,
-            "currency": "USD",
+            "currency": "INR",
             "notify_expiring_tomorrow": True,
             "notify_three_days": True,
             "notify_expired": True,

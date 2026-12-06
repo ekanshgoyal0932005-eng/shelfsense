@@ -16,22 +16,22 @@ from app.services.expiry import classify_product, estimate_expiry_date
 
 SAMPLE_RECEIPTS: dict[str, dict] = {
     "trader_joes": {
-        "label": "Trader Joe's Grocery Receipt (Sample)",
-        "merchant": "Trader Joe's",
+        "label": "FreshBasket Grocery Receipt (Sample)",
+        "merchant": "FreshBasket Supermart",
         "purchase_date": date.today().isoformat(),
         "raw_text": (
-            "TRADER JOE'S #142\n"
-            f"DATE: {date.today().strftime('%m/%d/%Y')}\n"
-            "ORGANIC BABY SPINACH         3.49\n"
-            "STRAWBERRIES 16OZ            4.29\n"
-            "WHOLE GRAIN SOURDOUGH        3.99\n"
-            "GREEK PLAIN YOGURT           4.49\n"
-            "PASTURE RAISED EGGS 12CT     5.49\n"
-            "OAT MILK BARISTA BLEND       3.79\n"
-            "CHICKEN BREAST FILLETS       8.99\n"
-            "SUBTOTAL                    34.53\n"
-            "TAX                          0.00\n"
-            "TOTAL                       34.53\n"
+            "FRESHBASKET SUPERMART #142\n"
+            f"DATE: {date.today().strftime('%d/%m/%Y')}\n"
+            "ORGANIC BABY SPINACH         ₹85.00\n"
+            "STRAWBERRIES 250G           ₹180.00\n"
+            "WHOLE GRAIN SOURDOUGH       ₹160.00\n"
+            "GREEK PLAIN YOGURT          ₹220.00\n"
+            "PASTURE RAISED EGGS 12CT    ₹140.00\n"
+            "OAT MILK BARISTA BLEND      ₹210.00\n"
+            "CHICKEN BREAST FILLETS      ₹340.00\n"
+            "SUBTOTAL                   ₹1335.00\n"
+            "GST                           ₹0.00\n"
+            "TOTAL                      ₹1335.00\n"
         ),
     },
     "pharmacy_care": {
@@ -40,14 +40,14 @@ SAMPLE_RECEIPTS: dict[str, dict] = {
         "purchase_date": date.today().isoformat(),
         "raw_text": (
             "CEDAR CARE PHARMACY\n"
-            f"DATE: {date.today().strftime('%m/%d/%Y')}\n"
-            "IBUPROFEN 200MG 50CT         7.99\n"
-            "CETIRIZINE 10MG ALLERGY     11.49\n"
-            "VITAMIN D3 2000IU 60CT       9.99\n"
-            "SPARKLING ELECTROLYTE WATER  2.99\n"
-            "SUBTOTAL                    32.46\n"
-            "TAX                          1.62\n"
-            "TOTAL                       34.08\n"
+            f"DATE: {date.today().strftime('%d/%m/%Y')}\n"
+            "IBUPROFEN 200MG 50CT         ₹65.00\n"
+            "CETIRIZINE 10MG ALLERGY     ₹110.00\n"
+            "VITAMIN D3 2000IU 60CT      ₹399.00\n"
+            "SPARKLING ELECTROLYTE WATER  ₹60.00\n"
+            "SUBTOTAL                    ₹634.00\n"
+            "GST                          ₹31.70\n"
+            "TOTAL                       ₹665.70\n"
         ),
     },
 }
@@ -149,13 +149,13 @@ def parse_receipt_text(
     total_detected = False
     items: list[ExtractedReceiptItem] = []
 
-    price_line_re = re.compile(r"^(.+?)\s+[\$£€]?\s*(\d{1,4}(?:[.,]\d{2}))\s*[A-Z]?\s*$")
+    price_line_re = re.compile(r"^(.+?)\s+(?:[₹\$£€]|Rs\.?|INR)?\s*(\d{1,5}(?:[.,]\d{2}))\s*[A-Z]?\s*$")
 
     for ln in lines:
         lower = ln.lower()
         if any(kw in lower for kw in IGNORE_LINE_KEYWORDS):
             if "total" in lower and "subtotal" not in lower:
-                m_tot = re.search(r"[\$£€]?\s*(\d{1,5}[.,]\d{2})", ln)
+                m_tot = re.search(r"(?:[₹\$£€]|Rs\.?|INR)?\s*(\d{1,6}[.,]\d{2})", ln)
                 if m_tot:
                     try:
                         total_amount = float(m_tot.group(1).replace(",", "."))
@@ -177,7 +177,7 @@ def parse_receipt_text(
         except ValueError:
             continue
 
-        if price <= 0 or price > 999:
+        if price <= 0 or price > 50000:
             continue
 
         qty, unit = _extract_qty_and_unit(raw_name)

@@ -261,7 +261,7 @@ export function OverviewPage() {
                 <Area
                   type="monotone"
                   dataKey="saved"
-                  name="Saved ($)"
+                  name="Saved (₹)"
                   stroke="#6D8C67"
                   strokeWidth={2.5}
                   fill="url(#sageGrad)"
@@ -269,7 +269,7 @@ export function OverviewPage() {
                 <Area
                   type="monotone"
                   dataKey="wasted"
-                  name="Wasted ($)"
+                  name="Wasted (₹)"
                   stroke="#C9755A"
                   strokeWidth={2}
                   fill="url(#peachGrad)"

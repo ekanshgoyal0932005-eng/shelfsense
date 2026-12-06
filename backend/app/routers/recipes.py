@@ -54,7 +54,7 @@ def mark_recipe_ingredients_used(
                 "user_id": current_user["id"],
                 "kind": "item_consumed",
                 "title": f"Cooked {payload.recipe_title}",
-                "detail": f"Used {len(consumed_names)} pantry item(s) · Saved ${saved_total:.2f}",
+                "detail": f"Used {len(consumed_names)} pantry item(s) · Saved ₹{saved_total:.2f}",
                 "created_at": datetime.now(timezone.utc).isoformat(),
             }
         )

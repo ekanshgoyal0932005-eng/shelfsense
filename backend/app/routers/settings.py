@@ -18,7 +18,7 @@ def get_user_settings(current_user: dict = Depends(get_current_user)) -> dict:
             "profile_name": current_user.get("name", "Maya Lin"),
             "household_name": current_user.get("household_name", "My Household"),
             "household_size": 2,
-            "currency": "USD",
+            "currency": "INR",
             "notify_expiring_tomorrow": True,
             "notify_three_days": True,
             "notify_expired": True,

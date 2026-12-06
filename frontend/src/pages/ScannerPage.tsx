@@ -547,7 +547,7 @@ export function ScannerPage() {
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-[#30352F]">Total Amount ($)</label>
+                  <label className="text-xs font-semibold text-[#30352F]">Total Amount (₹)</label>
                   <span className="text-[10px] font-semibold text-[#557A4E]">
                     {scanResult.total_detected ? 'Detected' : 'Calculated'}
                   </span>
@@ -571,7 +571,7 @@ export function ScannerPage() {
                     <th className="py-3 px-3">Type</th>
                     <th className="py-3 px-3">Category</th>
                     <th className="py-3 px-3 w-20">Qty</th>
-                    <th className="py-3 px-3 w-24">Price ($)</th>
+                    <th className="py-3 px-3 w-24">Price (₹)</th>
                     <th className="py-3 px-3">Expiry Date</th>
                     <th className="py-3 px-3 text-right">Remove</th>
                   </tr>

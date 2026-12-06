@@ -207,7 +207,7 @@ def consume_item(
             current_user["id"],
             "item_consumed",
             f"Used {req_qty:g} {item.get('unit', '')} of {item['name']}".strip(),
-            f"Saved ${consumed_price:.2f}",
+            f"Saved ₹{consumed_price:.2f}",
         )
         updated = items_col.find_one({"id": item_id, "user_id": current_user["id"]})
         return {"item": _enrich_item(updated), "fully_consumed": False}
@@ -221,7 +221,7 @@ def consume_item(
         current_user["id"],
         "item_consumed",
         f"Consumed {item['name']}",
-        f"Saved ${saved_val:.2f} before expiry" if item.get("item_type") == "pantry" else "Logged medicine usage",
+        f"Saved ₹{saved_val:.2f} before expiry" if item.get("item_type") == "pantry" else "Logged medicine usage",
     )
     updated = items_col.find_one({"id": item_id, "user_id": current_user["id"]})
     return {"item": _enrich_item(updated), "fully_consumed": True}
@@ -247,7 +247,7 @@ def waste_item(
         current_user["id"],
         "item_wasted",
         f"{'Safely disposed' if new_status == 'disposed' else 'Marked wasted'}: {item['name']}",
-        f"Value ${float(item.get('price') or 0):.2f}",
+        f"Value ₹{float(item.get('price') or 0):.2f}",
     )
     updated = items_col.find_one({"id": item_id, "user_id": current_user["id"]})
     return {"item": _enrich_item(updated)}

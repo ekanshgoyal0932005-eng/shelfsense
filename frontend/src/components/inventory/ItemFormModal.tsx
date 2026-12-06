@@ -176,7 +176,7 @@ export function ItemFormModal({ open, onClose, itemType, editingItem }: ItemForm
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#30352F] mb-1.5">Price ($)</label>
+            <label className="block text-xs font-semibold text-[#30352F] mb-1.5">Price (₹)</label>
             <input
               type="number"
               step="0.01"

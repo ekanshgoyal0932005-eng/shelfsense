@@ -147,7 +147,7 @@ def commit_receipt_items(
             "user_id": current_user["id"],
             "kind": "receipt_scanned",
             "title": f"Receipt scanned from {payload.merchant}",
-            "detail": f"{len(created_items)} item(s) added (${computed_total:.2f})",
+            "detail": f"{len(created_items)} item(s) added (₹{computed_total:.2f})",
             "created_at": now_iso,
         }
     )
