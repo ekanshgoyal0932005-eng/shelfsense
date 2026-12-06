@@ -29,6 +29,19 @@ test.describe('ShelfSense End-to-End Verification', () => {
     await page.getByRole('button', { name: 'Add Item' }).click()
     await expect(page.getByRole('heading', { name: 'Playwright Honeycrisp Apples' })).toBeVisible()
 
+    // Verify all pantry card images load cleanly (no broken images)
+    const pantryImgsOk = await page.evaluate(() => {
+      const imgs = Array.from(document.querySelectorAll('img'))
+      return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0)
+    })
+    expect(pantryImgsOk).toBe(true)
+
+    // Test interactive quantity stepper & slide-over drawer
+    await page.getByRole('button', { name: 'Increase quantity for Playwright Honeycrisp Apples' }).click()
+    await page.getByRole('heading', { name: 'Playwright Honeycrisp Apples' }).click()
+    await expect(page.getByText('Freshness Meter')).toBeVisible()
+    await page.getByRole('button', { name: 'Close drawer' }).click()
+
     // 3. Medicine Cabinet safety checks
     await page.getByRole('link', { name: 'Medicines' }).click()
     await expect(page.getByRole('heading', { name: 'Medicine Cabinet' })).toBeVisible()

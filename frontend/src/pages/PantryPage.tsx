@@ -1,13 +1,17 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   Check,
   Edit3,
   LayoutGrid,
   List,
+  MapPin,
+  Minus,
   Plus,
   Search,
+  Sparkles,
+  Store,
   Trash2,
   XCircle,
 } from 'lucide-react'
@@ -20,8 +24,15 @@ import {
   getFreshnessStyle,
 } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
-import { PageTransition, SkeletonCard, StaggerCard, StaggerGrid } from '@/components/ui/MotionPrimitives'
-import { CategoryIllustration } from '@/components/ui/CategoryIllustration'
+import {
+  AnimatedProgress,
+  PageTransition,
+  SkeletonCard,
+  SlideDrawer,
+  StaggerCard,
+  StaggerGrid,
+} from '@/components/ui/MotionPrimitives'
+import { ProductCardBanner, getCategoryImage } from '@/components/ui/CategoryIllustration'
 import { ItemFormModal } from '@/components/inventory/ItemFormModal'
 import { PANTRY_CATEGORIES, type InventoryItem } from '@/types'
 
@@ -35,6 +46,7 @@ export function PantryPage() {
   const [statusTab, setStatusTab] = useState<'active' | 'history'>('active')
   const [modalOpen, setModalOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null)
+  const [inspectedItem, setInspectedItem] = useState<InventoryItem | null>(null)
 
   const searchTerm = (localSearch || globalSearch).trim()
 
@@ -63,7 +75,22 @@ export function PantryPage() {
     mutationFn: (item: InventoryItem) => apiFetch(`/items/${item.id}/consume`, { method: 'POST' }),
     onSuccess: (_, item) => {
       invalidateAll()
+      if (inspectedItem?.id === item.id) setInspectedItem(null)
       pushToast({ title: `Consumed ${item.name}`, description: `Saved ${formatCurrency(item.price)}` })
+    },
+  })
+
+  const adjustQtyMutation = useMutation({
+    mutationFn: ({ item, delta }: { item: InventoryItem; delta: number }) => {
+      const nextQty = Math.max(0.5, Number((item.quantity + delta).toFixed(2)))
+      return apiFetch<{ item: InventoryItem }>(`/items/${item.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ quantity: nextQty }),
+      })
+    },
+    onSuccess: (res) => {
+      invalidateAll()
+      if (inspectedItem?.id === res.item.id) setInspectedItem(res.item)
     },
   })
 
@@ -71,14 +98,16 @@ export function PantryPage() {
     mutationFn: (item: InventoryItem) => apiFetch(`/items/${item.id}/waste`, { method: 'POST' }),
     onSuccess: (_, item) => {
       invalidateAll()
+      if (inspectedItem?.id === item.id) setInspectedItem(null)
       pushToast({ title: `Marked ${item.name} as wasted`, tone: 'peach' })
     },
   })
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiFetch(`/items/${id}`, { method: 'DELETE' }),
-    onSuccess: () => {
+    onSuccess: (_, id) => {
       invalidateAll()
+      if (inspectedItem?.id === id) setInspectedItem(null)
       pushToast({ title: 'Item removed from pantry' })
     },
   })
@@ -96,8 +125,8 @@ export function PantryPage() {
         </div>
         <motion.button
           type="button"
-          whileHover={{ y: -1 }}
-          whileTap={{ scale: 0.97 }}
+          whileHover={{ y: -2, boxShadow: '0 10px 24px -10px rgba(48,53,47,0.35)' }}
+          whileTap={{ scale: 0.96 }}
           onClick={() => {
             setEditingItem(null)
             setModalOpen(true)
@@ -119,7 +148,7 @@ export function PantryPage() {
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
               placeholder="Filter pantry items..."
-              className="w-full rounded-xl border border-[#EAE6DD] bg-[#FAF9F6] py-2 pl-10 pr-4 text-sm text-[#30352F] focus:border-[#A8BFA3] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[#EAE6DD] bg-[#FAF9F6] py-2 pl-10 pr-4 text-sm text-[#30352F] focus:border-[#A8BFA3] focus:bg-white focus:outline-none transition-all"
             />
           </div>
 
@@ -131,11 +160,18 @@ export function PantryPage() {
                   type="button"
                   onClick={() => setStatusTab(tab)}
                   className={cn(
-                    'rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors capitalize',
-                    statusTab === tab ? 'bg-white text-[#30352F] shadow-sm' : 'text-[#858A83]',
+                    'relative rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
+                    statusTab === tab ? 'text-[#30352F]' : 'text-[#858A83]',
                   )}
                 >
-                  {tab === 'active' ? 'In Stock' : 'Consumed / Wasted'}
+                  {statusTab === tab && (
+                    <motion.span
+                      layoutId="pantry-status-pill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+                      className="absolute inset-0 rounded-lg bg-white shadow-sm"
+                    />
+                  )}
+                  <span className="relative z-10">{tab === 'active' ? 'In Stock' : 'Consumed / Wasted'}</span>
                 </button>
               ))}
             </div>
@@ -153,49 +189,59 @@ export function PantryPage() {
             </select>
 
             <div className="inline-flex rounded-xl border border-[#EAE6DD] bg-[#FAF9F6] p-1">
-              <button
-                type="button"
-                aria-label="Grid view"
-                onClick={() => setViewMode('grid')}
-                className={cn(
-                  'rounded-lg p-1.5 transition-colors',
-                  viewMode === 'grid' ? 'bg-white text-[#30352F] shadow-sm' : 'text-[#858A83]',
-                )}
-              >
-                <LayoutGrid className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="List view"
-                onClick={() => setViewMode('list')}
-                className={cn(
-                  'rounded-lg p-1.5 transition-colors',
-                  viewMode === 'list' ? 'bg-white text-[#30352F] shadow-sm' : 'text-[#858A83]',
-                )}
-              >
-                <List className="h-4 w-4" />
-              </button>
+              {(['grid', 'list'] as const).map((mode) => {
+                const Icon = mode === 'grid' ? LayoutGrid : List
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-label={mode === 'grid' ? 'Grid view' : 'List view'}
+                    onClick={() => setViewMode(mode)}
+                    className={cn(
+                      'relative rounded-lg p-1.5 transition-colors',
+                      viewMode === mode ? 'text-[#30352F]' : 'text-[#858A83]',
+                    )}
+                  >
+                    {viewMode === mode && (
+                      <motion.span
+                        layoutId="pantry-view-pill"
+                        transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                        className="absolute inset-0 rounded-lg bg-white shadow-sm"
+                      />
+                    )}
+                    <Icon className="relative z-10 h-4 w-4" />
+                  </button>
+                )
+              })}
             </div>
           </div>
         </div>
 
-        {/* Category Filter Pills */}
+        {/* Animated Category Filter Pills */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {['All', ...PANTRY_CATEGORIES].map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategory(cat)}
-              className={cn(
-                'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all',
-                category === cat
-                  ? 'bg-[#30352F] text-white shadow-sm'
-                  : 'bg-[#F3F0E9] text-[#5E635C] hover:bg-[#EAE5DA]',
-              )}
-            >
-              {cat}
-            </button>
-          ))}
+          {['All', ...PANTRY_CATEGORIES].map((cat) => {
+            const active = category === cat
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategory(cat)}
+                className={cn(
+                  'relative shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                  active ? 'text-white' : 'bg-[#F3F0E9] text-[#5E635C] hover:bg-[#EAE5DA]',
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="pantry-cat-pill"
+                    transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+                    className="absolute inset-0 rounded-full bg-[#30352F] shadow-sm"
+                  />
+                )}
+                <span className="relative z-10">{cat}</span>
+              </button>
+            )
+          })}
         </div>
       </div>
 
@@ -203,123 +249,187 @@ export function PantryPage() {
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <SkeletonCard key={i} />
+            <SkeletonCard key={i} className="h-72" />
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-[22px] border border-dashed border-[#DFDAD0] bg-white p-12 text-center">
-          <p className="text-base font-bold text-[#30352F]">No pantry items match this filter</p>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="rounded-[22px] border border-dashed border-[#DFDAD0] bg-white p-12 text-center"
+        >
+          <Sparkles className="mx-auto h-9 w-9 text-[#A8BFA3]" />
+          <p className="mt-3 text-base font-bold text-[#30352F]">No pantry items match this filter</p>
           <p className="mt-1 text-sm text-[#858A83]">
             Add an item manually or scan a grocery receipt to populate your pantry.
           </p>
-        </div>
+        </motion.div>
       ) : viewMode === 'grid' ? (
-        <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {items.map((item) => {
-            const style = getFreshnessStyle(item.freshness)
-            return (
-              <StaggerCard
-                key={item.id}
-                className="rounded-[20px] border border-[#EAE6DD] bg-white p-5 shadow-card flex flex-col justify-between gap-4"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <CategoryIllustration category={item.category} itemType="pantry" />
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-bold text-[#30352F] truncate">{item.name}</h3>
-                        <p className="text-xs text-[#858A83] truncate">
-                          {item.quantity} {item.unit} · {item.category}
-                        </p>
+        <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <AnimatePresence mode="popLayout">
+            {items.map((item) => {
+              const style = getFreshnessStyle(item.freshness)
+              return (
+                <StaggerCard
+                  key={item.id}
+                  onClick={() => setInspectedItem(item)}
+                  className="cursor-pointer rounded-[20px] border border-[#EAE6DD] bg-white shadow-card hover:shadow-soft transition-shadow flex flex-col justify-between overflow-hidden"
+                >
+                  <div>
+                    <ProductCardBanner
+                      name={item.name}
+                      category={item.category}
+                      itemType="pantry"
+                      badge={
+                        <span
+                          className={cn(
+                            'rounded-full border px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-sm shadow-sm',
+                            style.bg,
+                            style.text,
+                            style.border,
+                          )}
+                        >
+                          {statusTab === 'active' ? style.label : item.status}
+                        </span>
+                      }
+                    />
+
+                    <div className="p-4 pb-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-bold text-[#30352F] truncate">{item.name}</h3>
+                          <p className="mt-0.5 text-xs text-[#858A83] truncate">
+                            {item.quantity} {item.unit}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-sm font-extrabold text-[#30352F]">
+                          {formatCurrency(item.price)}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-[#FAF9F6] p-2.5 text-xs">
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase text-[#858A83]">Purchased</p>
+                          <p className="mt-0.5 font-semibold text-[#30352F]">{formatDate(item.purchase_date)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase text-[#858A83]">
+                            {item.expiry_source === 'estimated' ? 'Est. Expiry' : 'Expiry'}
+                          </p>
+                          <p className="mt-0.5 font-semibold text-[#30352F]">{formatDate(item.expiry_date)}</p>
+                        </div>
+                      </div>
+
+                      <div className="mt-2.5 flex items-center justify-between text-xs">
+                        <span className={cn('font-semibold', style.text)}>
+                          {statusTab === 'active'
+                            ? formatDaysRemaining(item.days_remaining)
+                            : `${item.status === 'consumed' ? 'Saved' : 'Wasted'} ${formatCurrency(item.price)}`}
+                        </span>
+
+                        {statusTab === 'active' && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 rounded-xl border border-[#EAE6DD] bg-[#FAF9F6] px-1 py-0.5"
+                          >
+                            <motion.button
+                              type="button"
+                              whileTap={{ scale: 0.85 }}
+                              aria-label={`Decrease quantity for ${item.name}`}
+                              onClick={() => adjustQtyMutation.mutate({ item, delta: -1 })}
+                              disabled={item.quantity <= 1 || adjustQtyMutation.isPending}
+                              className="rounded-lg p-1 text-[#858A83] hover:bg-white hover:text-[#30352F] disabled:opacity-35"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </motion.button>
+                            <motion.span
+                              key={item.quantity}
+                              initial={{ scale: 1.25 }}
+                              animate={{ scale: 1 }}
+                              className="px-1.5 text-[11px] font-bold text-[#30352F]"
+                            >
+                              {item.quantity}
+                            </motion.span>
+                            <motion.button
+                              type="button"
+                              whileTap={{ scale: 0.85 }}
+                              aria-label={`Increase quantity for ${item.name}`}
+                              onClick={() => adjustQtyMutation.mutate({ item, delta: 1 })}
+                              disabled={adjustQtyMutation.isPending}
+                              className="rounded-lg p-1 text-[#858A83] hover:bg-white hover:text-[#30352F]"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </motion.button>
+                          </div>
+                        )}
                       </div>
                     </div>
-                    <span
-                      className={cn(
-                        'shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
-                        style.bg,
-                        style.text,
-                        style.border,
-                      )}
-                    >
-                      {statusTab === 'active' ? style.label : item.status}
-                    </span>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-[#FAF9F6] p-3 text-xs">
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase text-[#858A83]">Purchased</p>
-                      <p className="mt-0.5 font-semibold text-[#30352F]">{formatDate(item.purchase_date)}</p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase text-[#858A83]">
-                        {item.expiry_source === 'estimated' ? 'Est. Expiry' : 'Expiry'}
-                      </p>
-                      <p className="mt-0.5 font-semibold text-[#30352F]">{formatDate(item.expiry_date)}</p>
-                    </div>
-                  </div>
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="flex items-center justify-between gap-2 px-4 py-3 border-t border-[#F3F0E9] bg-[#FAF9F6]/50"
+                  >
+                    {statusTab === 'active' ? (
+                      <div className="flex items-center gap-1.5">
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.94 }}
+                          onClick={() => consumeMutation.mutate(item)}
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#E4EDE2] px-2.5 py-1.5 text-xs font-semibold text-[#3F5D3A] hover:bg-[#d6e4d3] transition-colors"
+                        >
+                          <Check className="h-3.5 w-3.5" /> Consumed
+                        </motion.button>
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.94 }}
+                          onClick={() => wasteMutation.mutate(item)}
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#FCECE6] px-2.5 py-1.5 text-xs font-semibold text-[#9F4B32] hover:bg-[#f7ddd4] transition-colors"
+                        >
+                          <XCircle className="h-3.5 w-3.5" /> Wasted
+                        </motion.button>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-[#858A83]">
+                        Resolved {formatDate(item.resolved_at)}
+                      </span>
+                    )}
 
-                  <div className="mt-2.5 flex items-center justify-between text-xs">
-                    <span className={cn('font-semibold', style.text)}>
-                      {statusTab === 'active'
-                        ? formatDaysRemaining(item.days_remaining)
-                        : `${item.status === 'consumed' ? 'Saved' : 'Wasted'} ${formatCurrency(item.price)}`}
-                    </span>
-                    <span className="font-semibold text-[#30352F]">{formatCurrency(item.price)}</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#F3F0E9]">
-                  {statusTab === 'active' ? (
-                    <div className="flex items-center gap-1.5">
-                      <button
+                    <div className="flex items-center gap-1">
+                      <motion.button
                         type="button"
-                        onClick={() => consumeMutation.mutate(item)}
-                        className="inline-flex items-center gap-1 rounded-xl bg-[#E4EDE2] px-2.5 py-1.5 text-xs font-semibold text-[#3F5D3A] hover:bg-[#d6e4d3]"
+                        whileTap={{ scale: 0.9 }}
+                        aria-label={`Edit ${item.name}`}
+                        onClick={() => {
+                          setEditingItem(item)
+                          setModalOpen(true)
+                        }}
+                        className="rounded-xl p-1.5 text-[#858A83] hover:bg-white hover:text-[#30352F]"
                       >
-                        <Check className="h-3.5 w-3.5" /> Consumed
-                      </button>
-                      <button
+                        <Edit3 className="h-4 w-4" />
+                      </motion.button>
+                      <motion.button
                         type="button"
-                        onClick={() => wasteMutation.mutate(item)}
-                        className="inline-flex items-center gap-1 rounded-xl bg-[#FCECE6] px-2.5 py-1.5 text-xs font-semibold text-[#9F4B32] hover:bg-[#f7ddd4]"
+                        whileTap={{ scale: 0.9 }}
+                        aria-label={`Delete ${item.name}`}
+                        onClick={() => deleteMutation.mutate(item.id)}
+                        className="rounded-xl p-1.5 text-[#858A83] hover:bg-[#FBEAE7] hover:text-[#B84A39]"
                       >
-                        <XCircle className="h-3.5 w-3.5" /> Wasted
-                      </button>
+                        <Trash2 className="h-4 w-4" />
+                      </motion.button>
                     </div>
-                  ) : (
-                    <span className="text-[11px] text-[#858A83]">
-                      Resolved {formatDate(item.resolved_at)}
-                    </span>
-                  )}
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      aria-label={`Edit ${item.name}`}
-                      onClick={() => {
-                        setEditingItem(item)
-                        setModalOpen(true)
-                      }}
-                      className="rounded-xl p-1.5 text-[#858A83] hover:bg-[#F3F0E9] hover:text-[#30352F]"
-                    >
-                      <Edit3 className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${item.name}`}
-                      onClick={() => deleteMutation.mutate(item.id)}
-                      className="rounded-xl p-1.5 text-[#858A83] hover:bg-[#FBEAE7] hover:text-[#B84A39]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
                   </div>
-                </div>
-              </StaggerCard>
-            )
-          })}
+                </StaggerCard>
+              )
+            })}
+          </AnimatePresence>
         </StaggerGrid>
       ) : (
-        <div className="rounded-[22px] border border-[#EAE6DD] bg-white shadow-card overflow-x-auto">
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-[22px] border border-[#EAE6DD] bg-white shadow-card overflow-x-auto"
+        >
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-[#F3F0E9] text-[11px] font-bold uppercase tracking-wider text-[#858A83]">
@@ -335,8 +445,21 @@ export function PantryPage() {
               {items.map((item) => {
                 const style = getFreshnessStyle(item.freshness)
                 return (
-                  <tr key={item.id} className="hover:bg-[#FAF9F6]">
-                    <td className="py-3 px-4 font-semibold text-[#30352F]">{item.name}</td>
+                  <tr
+                    key={item.id}
+                    onClick={() => setInspectedItem(item)}
+                    className="cursor-pointer hover:bg-[#FAF9F6] transition-colors"
+                  >
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={getCategoryImage(item.category, 'pantry')}
+                          alt={item.name}
+                          className="h-9 w-9 rounded-xl object-cover border border-[#EAE6DD]"
+                        />
+                        <span className="font-semibold text-[#30352F]">{item.name}</span>
+                      </div>
+                    </td>
                     <td className="py-3 px-4 text-xs text-[#858A83]">{item.category}</td>
                     <td className="py-3 px-4 text-xs text-[#30352F]">
                       {item.quantity} {item.unit}
@@ -347,7 +470,7 @@ export function PantryPage() {
                         {formatDaysRemaining(item.days_remaining)}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right space-x-1">
+                    <td onClick={(e) => e.stopPropagation()} className="py-3 px-4 text-right space-x-1">
                       {statusTab === 'active' && (
                         <button
                           type="button"
@@ -380,8 +503,114 @@ export function PantryPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </motion.div>
       )}
+
+      {/* Slide-Over Interactive Detail Drawer */}
+      <SlideDrawer
+        open={!!inspectedItem}
+        onClose={() => setInspectedItem(null)}
+        title={inspectedItem?.name || ''}
+        subtitle={inspectedItem ? `${inspectedItem.category} · ${formatCurrency(inspectedItem.price)}` : ''}
+      >
+        {inspectedItem && (
+          <div className="space-y-5">
+            <div className="overflow-hidden rounded-2xl border border-[#EAE6DD]">
+              <img
+                src={getCategoryImage(inspectedItem.category, 'pantry')}
+                alt={inspectedItem.name}
+                className="h-44 w-full object-cover"
+              />
+            </div>
+
+            <div className="rounded-2xl bg-[#FAF9F6] border border-[#F3F0E9] p-4 space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-[#858A83]">Freshness Meter</span>
+                <span className={getFreshnessStyle(inspectedItem.freshness).text}>
+                  {formatDaysRemaining(inspectedItem.days_remaining)}
+                </span>
+              </div>
+              <AnimatedProgress
+                value={
+                  inspectedItem.days_remaining === null
+                    ? 50
+                    : Math.max(0, Math.min(100, (inspectedItem.days_remaining / 14) * 100))
+                }
+                barClassName={
+                  inspectedItem.freshness === 'expired'
+                    ? 'bg-[#D65B4A]'
+                    : inspectedItem.freshness === 'urgent'
+                      ? 'bg-[#DE7A5B]'
+                      : inspectedItem.freshness === 'expiring_soon'
+                        ? 'bg-[#D6B13A]'
+                        : 'bg-[#A8BFA3]'
+                }
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-2xl border border-[#EAE6DD] p-3">
+                <span className="text-[10px] font-bold uppercase text-[#858A83] flex items-center gap-1">
+                  <MapPin className="h-3 w-3" /> Storage
+                </span>
+                <p className="mt-1 font-semibold text-[#30352F]">
+                  {inspectedItem.storage_location || 'Pantry / Fridge'}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#EAE6DD] p-3">
+                <span className="text-[10px] font-bold uppercase text-[#858A83] flex items-center gap-1">
+                  <Store className="h-3 w-3" /> Store
+                </span>
+                <p className="mt-1 font-semibold text-[#30352F]">
+                  {inspectedItem.merchant || 'Manual Entry'}
+                </p>
+              </div>
+            </div>
+
+            {inspectedItem.notes && (
+              <div className="rounded-2xl bg-[#F3F0E9]/60 p-3.5 text-xs text-[#30352F]">
+                <p className="font-bold text-[#858A83] uppercase text-[10px] mb-1">Notes</p>
+                {inspectedItem.notes}
+              </div>
+            )}
+
+            {inspectedItem.status === 'active' && (
+              <div className="flex flex-col gap-2.5 pt-2">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => consumeMutation.mutate(inspectedItem)}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#30352F] py-3 text-sm font-semibold text-white hover:bg-[#3f463e]"
+                >
+                  <Check className="h-4 w-4 text-[#A8BFA3]" />
+                  Mark Consumed (Save {formatCurrency(inspectedItem.price)})
+                </motion.button>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = inspectedItem
+                      setInspectedItem(null)
+                      setEditingItem(target)
+                      setModalOpen(true)
+                    }}
+                    className="rounded-2xl border border-[#EAE6DD] bg-white py-2.5 text-xs font-semibold text-[#30352F] hover:bg-[#FAF9F6]"
+                  >
+                    Edit Item
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => wasteMutation.mutate(inspectedItem)}
+                    className="rounded-2xl bg-[#FCECE6] py-2.5 text-xs font-semibold text-[#9F4B32] hover:bg-[#f7ddd4]"
+                  >
+                    Mark as Wasted
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </SlideDrawer>
 
       <ItemFormModal
         open={modalOpen}

@@ -1,11 +1,18 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
-import { CheckCircle2, ChefHat, Clock, DollarSign, ShieldCheck, Sparkles } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Check, CheckCircle2, ChefHat, Clock, ShieldCheck, Sparkles } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { cn, formatCurrency } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
-import { Modal, PageTransition, SkeletonCard, StaggerCard, StaggerGrid } from '@/components/ui/MotionPrimitives'
+import {
+  AnimatedProgress,
+  Modal,
+  PageTransition,
+  SkeletonCard,
+  StaggerCard,
+  StaggerGrid,
+} from '@/components/ui/MotionPrimitives'
 import { RecipeHeroIllustration } from '@/components/ui/CategoryIllustration'
 import type { Recipe } from '@/types'
 
@@ -24,6 +31,7 @@ export function RecipesPage() {
   const pushToast = useAppStore((s) => s.pushToast)
   const [selectedFilters, setSelectedFilters] = useState<string[]>([])
   const [activeRecipe, setActiveRecipe] = useState<Recipe | null>(null)
+  const [checkedSteps, setCheckedSteps] = useState<number[]>([])
 
   const { data, isLoading } = useQuery({
     queryKey: ['recipes', selectedFilters],
@@ -62,6 +70,12 @@ export function RecipesPage() {
     )
   }
 
+  const toggleStep = (idx: number) => {
+    setCheckedSteps((prev) =>
+      prev.includes(idx) ? prev.filter((s) => s !== idx) : [...prev, idx],
+    )
+  }
+
   const recipes = data?.recipes ?? []
 
   return (
@@ -85,9 +99,10 @@ export function RecipesPage() {
         {RECIPE_FILTERS.map((flt) => {
           const active = selectedFilters.includes(flt)
           return (
-            <button
+            <motion.button
               key={flt}
               type="button"
+              whileTap={{ scale: 0.94 }}
               onClick={() => toggleFilter(flt)}
               className={cn(
                 'rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all',
@@ -97,7 +112,7 @@ export function RecipesPage() {
               )}
             >
               {flt === '15-minute' ? '15-minute recipes' : flt}
-            </button>
+            </motion.button>
           )
         })}
         {selectedFilters.length > 0 && (
@@ -125,74 +140,89 @@ export function RecipesPage() {
         </div>
       ) : (
         <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {recipes.map((recipe) => (
-            <StaggerCard
-              key={recipe.id}
-              className="rounded-[20px] border border-[#EAE6DD] bg-white shadow-card flex flex-col justify-between overflow-hidden"
-            >
-              <div>
-                <RecipeHeroIllustration theme={recipe.image_theme} title={recipe.title} />
-                <div className="p-5">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#858A83]">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-[#6D8C67]" /> {recipe.prep_time_minutes} min
-                    </span>
-                    <span>·</span>
-                    <span>{recipe.difficulty}</span>
-                    {recipe.urgent_count > 0 && (
-                      <span className="ml-auto rounded-full bg-[#FCECE6] px-2.5 py-0.5 text-[10px] font-bold text-[#9F4B32]">
-                        Uses {recipe.urgent_count} urgent item(s)
+          <AnimatePresence mode="popLayout">
+            {recipes.map((recipe) => (
+              <StaggerCard
+                key={recipe.id}
+                onClick={() => {
+                  setCheckedSteps([])
+                  setActiveRecipe(recipe)
+                }}
+                className="cursor-pointer rounded-[20px] border border-[#EAE6DD] bg-white shadow-card hover:shadow-soft transition-shadow flex flex-col justify-between overflow-hidden"
+              >
+                <div>
+                  <RecipeHeroIllustration
+                    theme={recipe.image_theme}
+                    title={recipe.title}
+                    recipeId={recipe.id}
+                  />
+                  <div className="p-5">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#858A83]">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5 text-[#6D8C67]" /> {recipe.prep_time_minutes} min
                       </span>
-                    )}
-                  </div>
+                      <span>·</span>
+                      <span>{recipe.difficulty}</span>
+                      {recipe.urgent_count > 0 && (
+                        <span className="ml-auto rounded-full bg-[#FCECE6] px-2.5 py-0.5 text-[10px] font-bold text-[#9F4B32]">
+                          Uses {recipe.urgent_count} urgent item(s)
+                        </span>
+                      )}
+                    </div>
 
-                  <h3 className="mt-2 text-base font-bold text-[#30352F] leading-snug">{recipe.title}</h3>
+                    <h3 className="mt-2 text-base font-bold text-[#30352F] leading-snug">{recipe.title}</h3>
 
-                  <div className="mt-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#858A83]">
-                      Matched from your pantry ({recipe.matched_items.length})
-                    </p>
-                    {recipe.matched_items.length > 0 ? (
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {recipe.matched_items.map((mi) => (
-                          <span
-                            key={mi.id}
-                            className={cn(
-                              'rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                              mi.days_remaining !== null && mi.days_remaining <= 3
-                                ? 'bg-[#FCECE6] text-[#9F4B32]'
-                                : 'bg-[#E4EDE2] text-[#3F5D3A]',
-                            )}
-                          >
-                            {mi.name}
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="mt-1 text-xs text-[#858A83]">Requires fresh pantry staples</p>
-                    )}
+                    <div className="mt-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#858A83]">
+                        Matched from your pantry ({recipe.matched_items.length})
+                      </p>
+                      {recipe.matched_items.length > 0 ? (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {recipe.matched_items.map((mi) => (
+                            <span
+                              key={mi.id}
+                              className={cn(
+                                'rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
+                                mi.days_remaining !== null && mi.days_remaining <= 3
+                                  ? 'bg-[#FCECE6] text-[#9F4B32]'
+                                  : 'bg-[#E4EDE2] text-[#3F5D3A]',
+                              )}
+                            >
+                              {mi.name}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-1 text-xs text-[#858A83]">Requires fresh pantry staples</p>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="px-5 pb-5 pt-3 border-t border-[#F3F0E9] flex items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-1 text-xs font-bold text-[#3F5D3A]">
-                  <DollarSign className="h-3.5 w-3.5" />
-                  Saves {formatCurrency(recipe.estimated_money_saved)}
-                </div>
-
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  onClick={() => setActiveRecipe(recipe)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#30352F] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#3f463e]"
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="px-5 pb-5 pt-3 border-t border-[#F3F0E9] flex items-center justify-between gap-2"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-[#A8BFA3]" />
-                  Cook Recipe
-                </motion.button>
-              </div>
-            </StaggerCard>
-          ))}
+                  <div className="text-xs font-bold text-[#3F5D3A]">
+                    Saves {formatCurrency(recipe.estimated_money_saved)}
+                  </div>
+
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => {
+                      setCheckedSteps([])
+                      setActiveRecipe(recipe)
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#30352F] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#3f463e]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-[#A8BFA3]" />
+                    Cook Recipe
+                  </motion.button>
+                </div>
+              </StaggerCard>
+            ))}
+          </AnimatePresence>
         </StaggerGrid>
       )}
 
@@ -209,6 +239,16 @@ export function RecipesPage() {
       >
         {activeRecipe && (
           <div className="space-y-5">
+            <div className="rounded-2xl bg-[#FAF9F6] border border-[#F3F0E9] p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-[#858A83]">Cooking Progress</span>
+                <span className="text-[#557A4E]">
+                  {checkedSteps.length} / {activeRecipe.steps.length} steps
+                </span>
+              </div>
+              <AnimatedProgress value={checkedSteps.length} max={activeRecipe.steps.length} />
+            </div>
+
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#858A83]">
                 Pantry Ingredients to Use
@@ -237,17 +277,35 @@ export function RecipesPage() {
 
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#858A83]">
-                Step-by-Step Instructions
+                Step-by-Step Instructions (Click to check off)
               </h4>
-              <ol className="mt-2 space-y-2.5">
-                {activeRecipe.steps.map((step, i) => (
-                  <li key={i} className="flex items-start gap-3 text-sm text-[#30352F]">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E4EDE2] text-xs font-bold text-[#3F5D3A]">
-                      {i + 1}
-                    </span>
-                    <span className="leading-relaxed">{step}</span>
-                  </li>
-                ))}
+              <ol className="mt-2 space-y-2">
+                {activeRecipe.steps.map((step, i) => {
+                  const done = checkedSteps.includes(i)
+                  return (
+                    <motion.li
+                      key={i}
+                      whileTap={{ scale: 0.99 }}
+                      onClick={() => toggleStep(i)}
+                      className={cn(
+                        'cursor-pointer flex items-start gap-3 rounded-2xl border p-3 text-sm transition-colors',
+                        done
+                          ? 'border-[#C8DAC3] bg-[#E4EDE2]/40 text-[#858A83] line-through'
+                          : 'border-[#F3F0E9] bg-white text-[#30352F] hover:bg-[#FAF9F6]',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors',
+                          done ? 'bg-[#6D8C67] text-white' : 'bg-[#E4EDE2] text-[#3F5D3A]',
+                        )}
+                      >
+                        {done ? <Check className="h-3.5 w-3.5" /> : i + 1}
+                      </span>
+                      <span className="leading-relaxed">{step}</span>
+                    </motion.li>
+                  )
+                })}
               </ol>
             </div>
 
@@ -262,7 +320,7 @@ export function RecipesPage() {
               {activeRecipe.matched_items.length > 0 && (
                 <motion.button
                   type="button"
-                  whileTap={{ scale: 0.97 }}
+                  whileTap={{ scale: 0.96 }}
                   disabled={markUsedMutation.isPending}
                   onClick={() => markUsedMutation.mutate(activeRecipe)}
                   className="inline-flex items-center gap-2 rounded-xl bg-[#30352F] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#3f463e]"

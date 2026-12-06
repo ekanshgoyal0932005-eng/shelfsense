@@ -1,12 +1,12 @@
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Clock,
-  DollarSign,
+  IndianRupee,
   Package,
   Pill,
   Receipt,
@@ -17,6 +17,7 @@ import { apiFetch } from '@/lib/api'
 import { cn, formatCurrency, formatDaysRemaining, formatRelativeTime, getFreshnessStyle } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
 import {
+  AnimatedNumber,
   AnimatedProgress,
   CircularRing,
   PageTransition,
@@ -77,7 +78,8 @@ export function OverviewPage() {
   const statCards = [
     {
       label: 'Total Items',
-      value: String(summary.total_items),
+      numValue: summary.total_items,
+      format: (n: number) => String(Math.round(n)),
       sub: 'Active across pantry & meds',
       icon: Package,
       bg: 'bg-[#E4EDE2]',
@@ -86,7 +88,8 @@ export function OverviewPage() {
     },
     {
       label: 'Expiring Soon',
-      value: String(summary.expiring_soon),
+      numValue: summary.expiring_soon,
+      format: (n: number) => String(Math.round(n)),
       sub: 'Due today or within 3 days',
       icon: Clock,
       bg: 'bg-[#FCECE6]',
@@ -95,7 +98,8 @@ export function OverviewPage() {
     },
     {
       label: 'Items Saved',
-      value: String(summary.items_saved),
+      numValue: summary.items_saved,
+      format: (n: number) => String(Math.round(n)),
       sub: 'Consumed before expiry',
       icon: CheckCircle2,
       bg: 'bg-[#EFEBF9]',
@@ -104,9 +108,10 @@ export function OverviewPage() {
     },
     {
       label: 'Money Saved',
-      value: formatCurrency(summary.money_saved),
+      numValue: summary.money_saved,
+      format: (n: number) => formatCurrency(n),
       sub: 'Computed from consumed items',
-      icon: DollarSign,
+      icon: IndianRupee,
       bg: 'bg-[#FBF6E2]',
       iconColor: 'text-[#9E8225]',
       onClick: () => navigate('/analytics'),
@@ -128,8 +133,8 @@ export function OverviewPage() {
         <div className="flex items-center gap-2.5">
           <motion.button
             type="button"
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.97 }}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.96 }}
             onClick={() => navigate('/scanner')}
             className="inline-flex items-center gap-2 rounded-2xl bg-[#30352F] px-4 py-2.5 text-sm font-semibold text-white shadow-soft hover:bg-[#3f463e] transition-colors"
           >
@@ -138,8 +143,8 @@ export function OverviewPage() {
           </motion.button>
           <motion.button
             type="button"
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.97 }}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.96 }}
             onClick={() => navigate('/recipes')}
             className="inline-flex items-center gap-2 rounded-2xl border border-[#EAE6DD] bg-white px-4 py-2.5 text-sm font-semibold text-[#30352F] hover:bg-[#F3F0E9] transition-colors"
           >
@@ -149,7 +154,7 @@ export function OverviewPage() {
         </div>
       </div>
 
-      {/* Stat Cards */}
+      {/* Stat Cards with Animated Counters */}
       <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {statCards.map((card) => {
           const Icon = card.icon
@@ -167,7 +172,9 @@ export function OverviewPage() {
                   <Icon className={cn('h-5 w-5', card.iconColor)} />
                 </div>
               </div>
-              <p className="mt-3 text-3xl font-extrabold text-[#30352F]">{card.value}</p>
+              <p className="mt-3 text-3xl font-extrabold text-[#30352F]">
+                <AnimatedNumber value={card.numValue} format={card.format} />
+              </p>
               <p className="mt-1 text-xs text-[#858A83]">{card.sub}</p>
             </StaggerCard>
           )
@@ -205,7 +212,11 @@ export function OverviewPage() {
               { label: 'Expiring Today', count: expiry_overview.expiring_today, bar: 'bg-[#F4C7B8]' },
               { label: 'Expired', count: expiry_overview.expired, bar: 'bg-[#E8A598]' },
             ].map((row) => (
-              <div key={row.label} className="space-y-1.5">
+              <div
+                key={row.label}
+                onClick={() => navigate('/pantry')}
+                className="cursor-pointer space-y-1.5 rounded-xl p-1.5 -mx-1.5 hover:bg-[#FAF9F6] transition-colors"
+              >
                 <div className="flex items-center justify-between text-xs font-medium">
                   <span className="text-[#30352F]">{row.label}</span>
                   <span className="font-bold text-[#30352F]">{row.count}</span>
@@ -294,64 +305,70 @@ export function OverviewPage() {
           </div>
 
           <div className="space-y-3">
-            {priority_items.length === 0 ? (
-              <div className="rounded-2xl bg-[#FAF9F6] p-6 text-center text-sm text-[#858A83]">
-                Nothing expiring urgently right now. Great job!
-              </div>
-            ) : (
-              priority_items.slice(0, 5).map((item) => {
-                const style = getFreshnessStyle(item.freshness)
-                const isExpiredMed = item.item_type === 'medicine' && item.freshness === 'expired'
-                return (
-                  <motion.div
-                    key={item.id}
-                    layout
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-[#F3F0E9] bg-[#FAF9F6] p-3 hover:border-[#EAE6DD] transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <CategoryIllustration category={item.category} itemType={item.item_type} size="sm" />
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#30352F] truncate">{item.name}</p>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                          <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', style.bg, style.text)}>
-                            {formatDaysRemaining(item.days_remaining)}
-                          </span>
-                          <span className="text-[11px] text-[#858A83]">{item.category}</span>
+            <AnimatePresence mode="popLayout">
+              {priority_items.length === 0 ? (
+                <div className="rounded-2xl bg-[#FAF9F6] p-6 text-center text-sm text-[#858A83]">
+                  Nothing expiring urgently right now. Great job!
+                </div>
+              ) : (
+                priority_items.slice(0, 5).map((item) => {
+                  const style = getFreshnessStyle(item.freshness)
+                  const isExpiredMed = item.item_type === 'medicine' && item.freshness === 'expired'
+                  return (
+                    <motion.div
+                      key={item.id}
+                      layout
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, x: 30, transition: { duration: 0.22 } }}
+                      whileHover={{ x: 2 }}
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-[#F3F0E9] bg-[#FAF9F6] p-3 hover:border-[#EAE6DD] transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <CategoryIllustration category={item.category} itemType={item.item_type} size="sm" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#30352F] truncate">{item.name}</p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                            <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', style.bg, style.text)}>
+                              {formatDaysRemaining(item.days_remaining)}
+                            </span>
+                            <span className="text-[11px] text-[#858A83]">{item.category}</span>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    {isExpiredMed ? (
-                      <button
-                        type="button"
-                        onClick={() => navigate('/medicines')}
-                        className="shrink-0 rounded-xl bg-[#FBEAE7] px-3 py-1.5 text-xs font-semibold text-[#9C3527] hover:bg-[#f7d8d3]"
-                      >
-                        Dispose Safely
-                      </button>
-                    ) : item.needs_confirmation ? (
-                      <button
-                        type="button"
-                        onClick={() => navigate('/medicines')}
-                        className="shrink-0 rounded-xl bg-[#EFEBF9] px-3 py-1.5 text-xs font-semibold text-[#5A4B8C] hover:bg-[#e4dcf7]"
-                      >
-                        Confirm Date
-                      </button>
-                    ) : (
-                      <motion.button
-                        type="button"
-                        whileTap={{ scale: 0.95 }}
-                        onClick={() => consumeMutation.mutate(item)}
-                        disabled={consumeMutation.isPending}
-                        className="shrink-0 rounded-xl border border-[#C8DAC3] bg-[#E4EDE2] px-3 py-1.5 text-xs font-semibold text-[#3F5D3A] hover:bg-[#d6e4d3] transition-colors"
-                      >
-                        Mark Used
-                      </motion.button>
-                    )}
-                  </motion.div>
-                )
-              })
-            )}
+                      {isExpiredMed ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate('/medicines')}
+                          className="shrink-0 rounded-xl bg-[#FBEAE7] px-3 py-1.5 text-xs font-semibold text-[#9C3527] hover:bg-[#f7d8d3]"
+                        >
+                          Dispose Safely
+                        </button>
+                      ) : item.needs_confirmation ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate('/medicines')}
+                          className="shrink-0 rounded-xl bg-[#EFEBF9] px-3 py-1.5 text-xs font-semibold text-[#5A4B8C] hover:bg-[#e4dcf7]"
+                        >
+                          Confirm Date
+                        </button>
+                      ) : (
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.94 }}
+                          onClick={() => consumeMutation.mutate(item)}
+                          disabled={consumeMutation.isPending}
+                          className="shrink-0 rounded-xl border border-[#C8DAC3] bg-[#E4EDE2] px-3 py-1.5 text-xs font-semibold text-[#3F5D3A] hover:bg-[#d6e4d3] transition-colors"
+                        >
+                          Mark Used
+                        </motion.button>
+                      )}
+                    </motion.div>
+                  )
+                })
+              )}
+            </AnimatePresence>
           </div>
         </div>
 
@@ -369,9 +386,10 @@ export function OverviewPage() {
                       ? 'from-[#FCECE6] border-[#F4C7B8]'
                       : 'from-[#E4EDE2] border-[#C8DAC3]'
                 return (
-                  <div
+                  <motion.div
                     key={sug.id}
-                    className={cn('rounded-2xl border bg-gradient-to-br to-white p-3.5', toneCls)}
+                    whileHover={{ y: -2 }}
+                    className={cn('rounded-2xl border bg-gradient-to-br to-white p-3.5 transition-shadow hover:shadow-sm', toneCls)}
                   >
                     <p className="text-sm font-bold text-[#30352F]">{sug.title}</p>
                     <p className="mt-1 text-xs text-[#61665F] leading-relaxed">{sug.description}</p>
@@ -382,7 +400,7 @@ export function OverviewPage() {
                     >
                       {sug.action_label} <ArrowRight className="h-3.5 w-3.5" />
                     </button>
-                  </div>
+                  </motion.div>
                 )
               })}
             </div>

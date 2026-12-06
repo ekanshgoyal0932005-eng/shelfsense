@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { CheckCircle2, DollarSign, Percent, ShoppingBag, TrendingDown } from 'lucide-react'
+import { CheckCircle2, IndianRupee, Percent, ShoppingBag, TrendingDown } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { cn, formatCurrency, formatDate } from '@/lib/utils'
 import { PageTransition, SkeletonCard, StaggerCard, StaggerGrid } from '@/components/ui/MotionPrimitives'
@@ -42,7 +42,7 @@ export function AnalyticsPage() {
       label: 'Total Money Saved',
       value: formatCurrency(summary.money_saved),
       sub: `${summary.items_saved} items consumed before expiry`,
-      icon: DollarSign,
+      icon: IndianRupee,
       bg: 'bg-[#E4EDE2]',
       color: 'text-[#557A4E]',
     },

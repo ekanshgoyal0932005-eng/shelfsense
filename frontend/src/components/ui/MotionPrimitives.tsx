@@ -1,23 +1,45 @@
-import React, { useEffect } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import React, { useEffect, useState } from 'react'
+import { AnimatePresence, motion, animate } from 'framer-motion'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export const springGentle = { type: 'spring' as const, stiffness: 320, damping: 28, mass: 0.9 }
+export const springBouncy = { type: 'spring' as const, stiffness: 420, damping: 24, mass: 0.8 }
 export const easeSmooth = [0.22, 1, 0.36, 1] as const
 
 export function PageTransition({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={{ duration: 0.28, ease: easeSmooth }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.3, ease: easeSmooth }}
       className={className}
     >
       {children}
     </motion.div>
   )
+}
+
+export function AnimatedNumber({
+  value,
+  format = (n: number) => String(Math.round(n)),
+}: {
+  value: number
+  format?: (n: number) => string
+}) {
+  const [display, setDisplay] = useState(value)
+
+  useEffect(() => {
+    const controls = animate(display, value, {
+      duration: 0.65,
+      ease: easeSmooth,
+      onUpdate: (latest) => setDisplay(latest),
+    })
+    return () => controls.stop()
+  }, [value])
+
+  return <span>{format(display)}</span>
 }
 
 export function StaggerGrid({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -29,7 +51,7 @@ export function StaggerGrid({ children, className }: { children: React.ReactNode
         hidden: {},
         visible: {
           transition: {
-            staggerChildren: 0.055,
+            staggerChildren: 0.05,
           },
         },
       }}
@@ -51,11 +73,13 @@ export function StaggerCard({
 }) {
   return (
     <motion.div
+      layout
       variants={{
-        hidden: { opacity: 0, y: 12 },
-        visible: { opacity: 1, y: 0, transition: { duration: 0.32, ease: easeSmooth } },
+        hidden: { opacity: 0, y: 14, scale: 0.98 },
+        visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.34, ease: easeSmooth } },
       }}
-      whileHover={onClick ? { y: -2, transition: { duration: 0.18 } } : undefined}
+      exit={{ opacity: 0, scale: 0.94, y: -6, transition: { duration: 0.2 } }}
+      whileHover={{ y: -3, transition: { duration: 0.2, ease: easeSmooth } }}
       whileTap={onClick ? { scale: 0.985 } : undefined}
       onClick={onClick}
       className={className}
@@ -84,7 +108,7 @@ export function AnimatedProgress({
       <motion.div
         initial={{ width: 0 }}
         animate={{ width: `${pct}%` }}
-        transition={{ duration: 0.7, ease: easeSmooth }}
+        transition={{ duration: 0.75, ease: easeSmooth }}
         className={cn('h-full rounded-full', barClassName)}
       />
     </div>
@@ -137,7 +161,7 @@ export function CircularRing({
           strokeDasharray={circumference}
           initial={{ strokeDashoffset: circumference }}
           animate={{ strokeDashoffset: offset }}
-          transition={{ duration: 0.85, ease: easeSmooth }}
+          transition={{ duration: 0.9, ease: easeSmooth }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -187,7 +211,7 @@ export function Modal({
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            initial={{ opacity: 0, scale: 0.95, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={springGentle}
@@ -212,6 +236,71 @@ export function Modal({
             </div>
             <div className="pt-4">{children}</div>
           </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+export function SlideDrawer({
+  open,
+  onClose,
+  title,
+  subtitle,
+  children,
+}: {
+  open: boolean
+  onClose: () => void
+  title: string
+  subtitle?: string
+  children: React.ReactNode
+}) {
+  useEffect(() => {
+    if (!open) return
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [open, onClose])
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="fixed inset-0 bg-[#30352F]/25 backdrop-blur-[2px]"
+          />
+          <motion.aside
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={springGentle}
+            className="relative z-10 h-full w-full max-w-md bg-white border-l border-[#EAE6DD] shadow-float flex flex-col overflow-y-auto p-6"
+          >
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#F3F0E9]">
+              <div>
+                <h2 className="text-lg font-bold text-[#30352F]">{title}</h2>
+                {subtitle && <p className="mt-0.5 text-sm text-[#858A83]">{subtitle}</p>}
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close drawer"
+                className="rounded-xl p-1.5 text-[#858A83] hover:bg-[#F3F0E9] hover:text-[#30352F] transition-colors"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="pt-5 flex-1">{children}</div>
+          </motion.aside>
         </div>
       )}
     </AnimatePresence>
