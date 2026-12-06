@@ -39,7 +39,7 @@ const CATEGORY_VISUALS: Record<string, { bg: string; iconColor: string; Icon: ty
     bg: 'bg-[#F8EBD8]',
     iconColor: 'text-[#9F6A31]',
     Icon: Croissant,
-    image: '/images/dairy-bakery.jpg',
+    image: '/images/sourdough.jpg',
   },
   Snacks: {
     bg: 'bg-[#EFEBF9]',
@@ -57,7 +57,7 @@ const CATEGORY_VISUALS: Record<string, { bg: string; iconColor: string; Icon: ty
     bg: 'bg-[#ECEAE4]',
     iconColor: 'text-[#6A6E67]',
     Icon: Sparkles,
-    image: '/images/beverages-snacks.jpg',
+    image: '/images/dish-soap.jpg',
   },
   Other: {
     bg: 'bg-[#F3F0E9]',
@@ -109,10 +109,44 @@ const CATEGORY_VISUALS: Record<string, { bg: string; iconColor: string; Icon: ty
   },
 }
 
-export function getCategoryImage(category: string, itemType: 'pantry' | 'medicine' = 'pantry'): string {
-  const visual =
-    CATEGORY_VISUALS[category] ||
-    (itemType === 'medicine' ? CATEGORY_VISUALS['Prescription'] : CATEGORY_VISUALS['Other'])
+export function getCategoryImage(
+  category: string,
+  itemType: 'pantry' | 'medicine' = 'pantry',
+  itemName = '',
+): string {
+  if (itemType === 'medicine') {
+    return '/images/medicine-cabinet.jpg'
+  }
+  const lower = itemName.toLowerCase()
+  if (lower.includes('strawberr') || lower.includes('berry') || lower.includes('berries')) {
+    return '/images/strawberries.jpg'
+  }
+  if (lower.includes('tomato')) {
+    return '/images/tomatoes.jpg'
+  }
+  if (lower.includes('sourdough') || lower.includes('bread') || lower.includes('loaf') || lower.includes('bun')) {
+    return '/images/sourdough.jpg'
+  }
+  if (lower.includes('yogurt') || lower.includes('curd') || lower.includes('kefir')) {
+    return '/images/yogurt.jpg'
+  }
+  if (lower.includes('egg')) {
+    return '/images/eggs.jpg'
+  }
+  if (lower.includes('soap') || lower.includes('clean') || lower.includes('detergent')) {
+    return '/images/dish-soap.jpg'
+  }
+  if (lower.includes('chicken') || lower.includes('salmon') || lower.includes('fish') || lower.includes('meat')) {
+    return '/images/meat-frozen.jpg'
+  }
+  if (lower.includes('oat') || lower.includes('milk') || lower.includes('almond')) {
+    return '/images/beverages-snacks.jpg'
+  }
+  if (lower.includes('cheddar') || lower.includes('cheese') || lower.includes('butter')) {
+    return '/images/dairy-bakery.jpg'
+  }
+
+  const visual = CATEGORY_VISUALS[category] || CATEGORY_VISUALS['Other']
   return visual.image
 }
 
@@ -158,28 +192,28 @@ export function ProductCardBanner({
   badge?: React.ReactNode
 }) {
   const [imgFailed, setImgFailed] = useState(false)
-  const src = getCategoryImage(category, itemType)
+  const src = getCategoryImage(category, itemType, name)
   const visual =
     CATEGORY_VISUALS[category] ||
     (itemType === 'medicine' ? CATEGORY_VISUALS['Prescription'] : CATEGORY_VISUALS['Other'])
   const Icon = visual.Icon
 
   return (
-    <div className={cn('group relative h-32 w-full overflow-hidden rounded-t-[19px]', visual.bg)}>
+    <div className={cn('group relative h-36 w-full overflow-hidden rounded-t-[20px]', visual.bg)}>
       {!imgFailed ? (
         <motion.img
           src={src}
           alt={name}
           onError={() => setImgFailed(true)}
-          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
         />
       ) : (
         <div className="flex h-full w-full items-center justify-center">
           <Icon className={cn('h-10 w-10', visual.iconColor)} />
         </div>
       )}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#30352F]/25 via-transparent to-transparent" />
-      <div className="absolute left-3 bottom-2.5 flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-bold text-[#30352F] shadow-sm backdrop-blur-sm">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#2B302A]/40 via-[#2B302A]/5 to-transparent" />
+      <div className="absolute left-3 bottom-2.5 flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-bold text-[#2B302A] shadow-sm backdrop-blur-md">
         <Icon className={cn('h-3 w-3', visual.iconColor)} />
         {category}
       </div>
@@ -200,10 +234,10 @@ export function RecipeHeroIllustration({
   const [imgFailed, setImgFailed] = useState(false)
   const recipeImages: Record<string, string> = {
     'rec-spinach-egg-toast': '/images/recipe-hero.jpg',
-    'rec-berry-yogurt-parfait': '/images/produce.jpg',
+    'rec-berry-yogurt-parfait': '/images/yogurt.jpg',
     'rec-garlic-chicken-skillet': '/images/meat-frozen.jpg',
-    'rec-oat-latte-chia': '/images/beverages-snacks.jpg',
-    'rec-cheddar-tomato-melt': '/images/dairy-bakery.jpg',
+    'rec-oat-latte-chia': '/images/strawberries.jpg',
+    'rec-cheddar-tomato-melt': '/images/sourdough.jpg',
     'rec-salmon-avocado-bowl': '/images/meat-frozen.jpg',
     'rec-smoothie-rescue': '/images/produce.jpg',
   }
@@ -225,7 +259,7 @@ export function RecipeHeroIllustration({
   return (
     <div
       className={cn(
-        'group relative h-40 w-full overflow-hidden rounded-t-[19px] bg-gradient-to-br flex items-end justify-between',
+        'group relative h-44 w-full overflow-hidden rounded-t-[20px] bg-gradient-to-br flex items-end justify-between',
         gradients[theme] || gradients.sage,
       )}
       aria-label={title}
@@ -235,14 +269,14 @@ export function RecipeHeroIllustration({
           src={src}
           alt={title}
           onError={() => setImgFailed(true)}
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
         />
       )}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#30352F]/40 via-[#30352F]/5 to-transparent" />
-      <div className="relative z-10 m-3.5 flex h-10 w-10 items-center justify-center rounded-2xl bg-white/90 shadow-sm backdrop-blur-sm">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#2B302A]/45 via-[#2B302A]/5 to-transparent" />
+      <div className="relative z-10 m-3.5 flex h-10 w-10 items-center justify-center rounded-2xl bg-white/90 shadow-sm backdrop-blur-md">
         <UtensilsCrossed className={cn('h-5 w-5', ringColors[theme] || ringColors.sage)} />
       </div>
-      <span className="relative z-10 m-3.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-[#30352F] shadow-sm backdrop-blur-sm">
+      <span className="relative z-10 m-3.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-[#2B302A] shadow-sm backdrop-blur-md">
         Zero-Waste Match
       </span>
     </div>

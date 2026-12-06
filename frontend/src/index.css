@@ -6,26 +6,49 @@
   :root {
     --bg-primary: #FAF9F6;
     --bg-secondary: #F3F0E9;
-    --accent-sage: #A8BFA3;
-    --accent-lavender: #C7BCEB;
+    --accent-primary: #A8BFA3;
+    --accent-primary-dark: #557A4E;
+    --accent-primary-soft: #E4EDE2;
+    --accent-secondary: #C7BCEB;
     --accent-peach: #F4C7B8;
     --accent-yellow: #F3E4AE;
-    --text-primary: #30352F;
-    --text-secondary: #858A83;
+    --text-primary: #2B302A;
+    --text-secondary: #7B8079;
     --card-bg: #FFFFFF;
   }
 
+  [data-theme='lavender'] {
+    --accent-primary: #C7BCEB;
+    --accent-primary-dark: #5A4B8C;
+    --accent-primary-soft: #EFEBF9;
+  }
+
+  [data-theme='peach'] {
+    --accent-primary: #F4C7B8;
+    --accent-primary-dark: #A65239;
+    --accent-primary-soft: #FCECE6;
+  }
+
   html {
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
     background-color: #FAF9F6;
-    color: #30352F;
+    color: #2B302A;
     -webkit-font-smoothing: antialiased;
   }
 
   body {
     margin: 0;
     overflow-x: hidden;
+    background-image:
+      radial-gradient(at 10% 0%, rgba(168, 191, 163, 0.16) 0px, transparent 48%),
+      radial-gradient(at 92% 12%, rgba(199, 188, 235, 0.18) 0px, transparent 44%),
+      radial-gradient(at 55% 95%, rgba(244, 199, 184, 0.15) 0px, transparent 50%);
+    background-attachment: fixed;
   }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Custom warm minimal scrollbar */

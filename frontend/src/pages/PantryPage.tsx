@@ -25,6 +25,7 @@ import {
 } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
 import {
+  AnimatedNumber,
   AnimatedProgress,
   PageTransition,
   SkeletonCard,
@@ -41,6 +42,7 @@ export function PantryPage() {
   const { globalSearch, pushToast } = useAppStore()
   const [localSearch, setLocalSearch] = useState('')
   const [category, setCategory] = useState<string>('All')
+  const [freshnessFilter, setFreshnessFilter] = useState<string>('all')
   const [sort, setSort] = useState<string>('expiry_asc')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [statusTab, setStatusTab] = useState<'active' | 'history'>('active')
@@ -112,31 +114,102 @@ export function PantryPage() {
     },
   })
 
-  const items = data?.items ?? []
+  const rawItems = data?.items ?? []
+  const items =
+    statusTab === 'active' && freshnessFilter !== 'all'
+      ? rawItems.filter((i) => i.freshness === freshnessFilter)
+      : rawItems
+  const totalValue = rawItems.reduce((acc, it) => acc + (it.price || 0), 0)
+  const urgentCount = rawItems.filter((i) => i.freshness === 'urgent' || i.freshness === 'expired').length
+  const freshCount = rawItems.filter((i) => i.freshness === 'fresh').length
 
   return (
     <PageTransition className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#30352F]">My Pantry</h1>
-          <p className="mt-1 text-sm text-[#858A83]">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#2B302A]">My Pantry</h1>
+          <p className="mt-1 text-sm text-[#7B8079]">
             Track groceries, freshness tiers, and estimated shelf-life across your kitchen.
           </p>
         </div>
         <motion.button
           type="button"
-          whileHover={{ y: -2, boxShadow: '0 10px 24px -10px rgba(48,53,47,0.35)' }}
+          whileHover={{ y: -2, boxShadow: '0 12px 28px -10px rgba(43,48,42,0.35)' }}
           whileTap={{ scale: 0.96 }}
           onClick={() => {
             setEditingItem(null)
             setModalOpen(true)
           }}
-          className="inline-flex items-center gap-2 rounded-2xl bg-[#30352F] px-4 py-2.5 text-sm font-semibold text-white shadow-soft hover:bg-[#3f463e] transition-colors"
+          className="inline-flex items-center gap-2 rounded-2xl bg-[#2B302A] px-5 py-2.5 text-sm font-semibold text-white shadow-soft hover:bg-[#3a4038] transition-colors"
         >
           <Plus className="h-4 w-4 text-[#A8BFA3]" />
           Add Pantry Item
         </motion.button>
       </div>
+
+      {/* Interactive Freshness Hero Strip */}
+      {statusTab === 'active' && (
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="md:col-span-5 rounded-[22px] border border-[#E6E0D4] bg-gradient-to-br from-white via-white to-[#E4EDE2]/45 p-5 shadow-card flex items-center justify-between"
+          >
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#7B8079]">Active Pantry Value</p>
+              <p className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-[#2B302A] tabular-nums">
+                <AnimatedNumber value={totalValue} format={(n) => formatCurrency(n)} />
+              </p>
+              <p className="mt-1 text-xs text-[#557A4E] font-semibold">
+                {freshCount} fresh · {urgentCount} need attention
+              </p>
+            </div>
+            <div className="h-14 w-14 overflow-hidden rounded-2xl border border-white shadow-sm shrink-0">
+              <img src="/images/produce.jpg" alt="Fresh pantry produce" className="h-full w-full object-cover" />
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.05 }}
+            className="md:col-span-7 rounded-[22px] border border-[#E6E0D4] bg-white/95 p-5 shadow-card flex flex-col justify-between"
+          >
+            <p className="text-xs font-bold uppercase tracking-wider text-[#7B8079]">Filter by Freshness</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[
+                { id: 'all', label: `All (${rawItems.length})` },
+                { id: 'fresh', label: `Fresh (${freshCount})` },
+                { id: 'expiring_soon', label: 'Within 3 Days' },
+                { id: 'urgent', label: 'Urgent' },
+                { id: 'expired', label: 'Expired' },
+              ].map((pill) => {
+                const active = freshnessFilter === pill.id
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setFreshnessFilter(pill.id)}
+                    className={cn(
+                      'relative rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                      active ? 'text-white' : 'bg-[#F3F0E9] text-[#5E635C] hover:bg-[#EAE5DA]',
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="pantry-freshness-pill"
+                        transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+                        className="absolute inset-0 rounded-full bg-[#2B302A] shadow-sm"
+                      />
+                    )}
+                    <span className="relative z-10">{pill.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </motion.div>
+        </div>
+      )}
 
       {/* Controls Bar */}
       <div className="rounded-[20px] border border-[#EAE6DD] bg-white p-4 shadow-card space-y-4">
@@ -320,6 +393,28 @@ export function PantryPage() {
                         </div>
                       </div>
 
+                      {statusTab === 'active' && (
+                        <div className="mt-2.5">
+                          <AnimatedProgress
+                            height="h-1.5"
+                            value={
+                              item.days_remaining === null
+                                ? 50
+                                : Math.max(4, Math.min(100, (item.days_remaining / 14) * 100))
+                            }
+                            barClassName={
+                              item.freshness === 'expired'
+                                ? 'bg-[#D65B4A]'
+                                : item.freshness === 'urgent'
+                                  ? 'bg-[#DE7A5B]'
+                                  : item.freshness === 'expiring_soon'
+                                    ? 'bg-[#D6B13A]'
+                                    : 'bg-[#A8BFA3]'
+                            }
+                          />
+                        </div>
+                      )}
+
                       <div className="mt-2.5 flex items-center justify-between text-xs">
                         <span className={cn('font-semibold', style.text)}>
                           {statusTab === 'active'
@@ -453,7 +548,7 @@ export function PantryPage() {
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <img
-                          src={getCategoryImage(item.category, 'pantry')}
+                          src={getCategoryImage(item.category, 'pantry', item.name)}
                           alt={item.name}
                           className="h-9 w-9 rounded-xl object-cover border border-[#EAE6DD]"
                         />
@@ -517,7 +612,7 @@ export function PantryPage() {
           <div className="space-y-5">
             <div className="overflow-hidden rounded-2xl border border-[#EAE6DD]">
               <img
-                src={getCategoryImage(inspectedItem.category, 'pantry')}
+                src={getCategoryImage(inspectedItem.category, 'pantry', inspectedItem.name)}
                 alt={inspectedItem.name}
                 className="h-44 w-full object-cover"
               />

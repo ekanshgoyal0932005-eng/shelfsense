@@ -76,7 +76,7 @@ export default function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
+      <MotionConfig reducedMotion={reducedMotion ? 'always' : 'never'}>
         <BrowserRouter>
           <AnimatedAppRoutes />
           <ToastStack />

@@ -10,10 +10,10 @@ export const easeSmooth = [0.22, 1, 0.36, 1] as const
 export function PageTransition({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.3, ease: easeSmooth }}
+      initial={{ opacity: 0, y: 18, scale: 0.99 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: -10 }}
+      transition={{ duration: 0.35, ease: easeSmooth }}
       className={className}
     >
       {children}
@@ -75,12 +75,21 @@ export function StaggerCard({
     <motion.div
       layout
       variants={{
-        hidden: { opacity: 0, y: 14, scale: 0.98 },
-        visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.34, ease: easeSmooth } },
+        hidden: { opacity: 0, y: 22, scale: 0.95 },
+        visible: {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          transition: { type: 'spring', stiffness: 260, damping: 22 },
+        },
       }}
-      exit={{ opacity: 0, scale: 0.94, y: -6, transition: { duration: 0.2 } }}
-      whileHover={{ y: -3, transition: { duration: 0.2, ease: easeSmooth } }}
-      whileTap={onClick ? { scale: 0.985 } : undefined}
+      exit={{ opacity: 0, scale: 0.92, y: -8, transition: { duration: 0.2 } }}
+      whileHover={{
+        y: -6,
+        boxShadow: '0 20px 40px -15px rgba(43, 48, 42, 0.14)',
+        transition: { type: 'spring', stiffness: 360, damping: 24 },
+      }}
+      whileTap={onClick ? { scale: 0.98 } : undefined}
       onClick={onClick}
       className={className}
     >
