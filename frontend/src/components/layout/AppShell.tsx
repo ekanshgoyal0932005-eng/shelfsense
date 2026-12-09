@@ -17,6 +17,7 @@ import {
   Refrigerator,
   Search,
   Settings,
+  ShoppingCart,
   Sparkles,
   TrendingUp,
   User as UserIcon,
@@ -35,6 +36,7 @@ const NAV_ITEMS = [
   { to: '/scanner', label: 'Receipt Scanner', icon: Receipt },
   { to: '/calendar', label: 'Expiry Calendar', icon: CalendarDays },
   { to: '/recipes', label: 'Smart Recipes', icon: ChefHat },
+  { to: '/shopping', label: 'Shopping List', icon: ShoppingCart },
   { to: '/analytics', label: 'Savings & Waste', icon: TrendingUp },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]

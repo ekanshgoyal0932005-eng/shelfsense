@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, Barcode, Loader2 } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { useAppStore } from '@/store/useAppStore'
 import { Modal } from '@/components/ui/MotionPrimitives'
@@ -31,7 +31,43 @@ export function ItemFormModal({ open, onClose, itemType, editingItem }: ItemForm
   const [lowStockThreshold, setLowStockThreshold] = useState(itemType === 'medicine' ? '5' : '1')
   const [storageLocation, setStorageLocation] = useState('')
   const [notes, setNotes] = useState('')
+  const [barcode, setBarcode] = useState('')
+  const [barcodeLoading, setBarcodeLoading] = useState(false)
   const [error, setError] = useState('')
+
+  const handleBarcodeLookup = async () => {
+    const clean = barcode.replace(/\D/g, '')
+    if (clean.length < 6) {
+      setError('Enter at least 6 digits for a product barcode.')
+      return
+    }
+    setError('')
+    setBarcodeLoading(true)
+    try {
+      const res = await apiFetch<{
+        found: boolean
+        name?: string
+        category?: string
+        unit?: string
+        expiry_hint?: string
+        error?: string
+      }>(`/items/barcode/${clean}`)
+      if (!res.found || !res.name) {
+        setError(res.error || 'Product not found for that barcode.')
+        return
+      }
+      setName(res.name)
+      if (res.category && categories.includes(res.category as never)) {
+        setCategory(res.category)
+      }
+      if (res.unit) setUnit(res.unit)
+      pushToast({ title: `Found ${res.name}`, description: 'Prefilled from OpenFoodFacts.' })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Barcode lookup failed.')
+    } finally {
+      setBarcodeLoading(false)
+    }
+  }
 
   useEffect(() => {
     if (!open) return
@@ -141,6 +177,35 @@ export function ItemFormModal({ open, onClose, itemType, editingItem }: ItemForm
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {!editingItem && (
+          <div className="rounded-2xl border border-[#EAE6DD] bg-[#FAF9F6] p-3">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#858A83] mb-1.5">
+              Quick Barcode Lookup (OpenFoodFacts)
+            </label>
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Barcode className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#858A83]" />
+                <input
+                  type="text"
+                  value={barcode}
+                  onChange={(e) => setBarcode(e.target.value)}
+                  placeholder="Enter EAN/UPC barcode (e.g. 8901058851762)"
+                  className="w-full rounded-xl border border-[#EAE6DD] bg-white py-2 pl-9 pr-3 text-xs text-[#30352F] focus:border-[#A8BFA3] focus:outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={barcodeLoading}
+                onClick={handleBarcodeLookup}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#E4EDE2] px-3.5 py-2 text-xs font-bold text-[#3F5D3A] hover:bg-[#d6e4d3] disabled:opacity-50"
+              >
+                {barcodeLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Lookup
+              </button>
+            </div>
+          </div>
+        )}
+
         {error && (
           <div className="flex items-center gap-2 rounded-2xl bg-[#FBEAE7] px-3.5 py-2.5 text-xs font-medium text-[#9C3527]">
             <AlertCircle className="h-4 w-4 shrink-0" />

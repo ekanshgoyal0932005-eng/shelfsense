@@ -46,3 +46,28 @@ def test_sample_receipt_and_recipes_exclude_expired_and_medicines():
         for rec in recipes.json()["recipes"]:
             for mi in rec["matched_items"]:
                 assert mi["days_remaining"] is None or mi["days_remaining"] >= 0
+
+
+def test_shopping_list_and_household_endpoints():
+    with TestClient(app) as c:
+        # Shopping list add, check, restock
+        add = c.post("/api/shopping", json={"name": "Organic Milk", "category": "Dairy", "estimated_price": 95})
+        assert add.status_code == 200
+        item_id = add.json()["item"]["id"]
+
+        chk = c.patch(f"/api/shopping/{item_id}", json={"checked": True})
+        assert chk.status_code == 200
+        assert chk.json()["item"]["checked"] is True
+
+        restock = c.post("/api/shopping/restock-checked")
+        assert restock.status_code == 200
+        assert restock.json()["restocked_count"] >= 1
+
+        # Household invite endpoints
+        hh = c.get("/api/settings/household")
+        assert hh.status_code == 200
+        assert hh.json()["household"]["invite_code"].startswith("SHLF-")
+
+        # Barcode validation
+        bad_bc = c.get("/api/items/barcode/123")
+        assert bad_bc.status_code == 400

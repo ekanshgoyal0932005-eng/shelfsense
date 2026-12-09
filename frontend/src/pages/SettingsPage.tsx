@@ -3,13 +3,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import {
   Bell,
+  Copy,
   Database,
   Download,
   Home,
   Palette,
+  RefreshCw,
   RotateCcw,
   Save,
   Trash2,
+  Users,
 } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -59,12 +62,26 @@ function ToggleSwitch({
 
 export function SettingsPage() {
   const queryClient = useQueryClient()
-  const { user, token, setAuth, setAccentTheme, setReducedMotion, pushToast } = useAppStore()
+  const { user, token, setAuth, setAccentTheme, setCurrency, setReducedMotion, pushToast } = useAppStore()
   const [activeTab, setActiveTab] = useState<'profile' | 'notifications' | 'appearance' | 'data'>('profile')
+  const [joinCode, setJoinCode] = useState('')
 
   const { data } = useQuery({
     queryKey: ['settings'],
     queryFn: () => apiFetch<{ settings: UserSettings }>('/settings'),
+  })
+
+  const { data: householdData } = useQuery({
+    queryKey: ['household'],
+    queryFn: () =>
+      apiFetch<{
+        household: {
+          id: string
+          name: string
+          invite_code: string
+          members: Array<{ id: string; name: string; email: string; role: string }>
+        }
+      }>('/settings/household'),
   })
 
   const [form, setForm] = useState<UserSettings | null>(null)
@@ -84,6 +101,7 @@ export function SettingsPage() {
     onSuccess: (res) => {
       queryClient.setQueryData(['settings'], res)
       setAccentTheme(res.settings.accent_theme)
+      setCurrency(res.settings.currency)
       setReducedMotion(res.settings.reduced_motion)
       if (user) {
         setAuth(token, {
@@ -93,6 +111,31 @@ export function SettingsPage() {
         })
       }
       pushToast({ title: 'Preferences saved' })
+    },
+  })
+
+  const regenCodeMutation = useMutation({
+    mutationFn: () => apiFetch('/settings/household/regenerate-code', { method: 'POST' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['household'] })
+      pushToast({ title: 'Generated new household invite code' })
+    },
+  })
+
+  const joinHouseholdMutation = useMutation({
+    mutationFn: (code: string) =>
+      apiFetch('/settings/household/join', {
+        method: 'POST',
+        body: JSON.stringify({ invite_code: code }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['household'] })
+      queryClient.invalidateQueries({ queryKey: ['settings'] })
+      setJoinCode('')
+      pushToast({ title: 'Joined household!' })
+    },
+    onError: (err: Error) => {
+      pushToast({ title: 'Could not join household', description: err.message, tone: 'error' })
     },
   })
 
@@ -258,6 +301,82 @@ export function SettingsPage() {
                 <Save className="h-4 w-4 text-[#A8BFA3]" />
                 Save Profile
               </button>
+
+              {/* Household Multi-Member Sharing */}
+              {householdData?.household && (
+                <div className="mt-6 pt-6 border-t border-[#F3F0E9] space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#30352F] flex items-center gap-2">
+                        <Users className="h-4 w-4 text-[#6D8C67]" />
+                        Household Sharing &amp; Members
+                      </h3>
+                      <p className="text-xs text-[#858A83]">
+                        Share this invite code with family members or roommates to collaborate.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EAE6DD] bg-[#FAF9F6] p-4">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#858A83]">
+                        Invite Code
+                      </p>
+                      <p className="mt-0.5 text-lg font-extrabold tracking-widest text-[#30352F]">
+                        {householdData.household.invite_code}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(householdData.household.invite_code)
+                          pushToast({ title: 'Invite code copied' })
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE6DD] bg-white px-3 py-2 text-xs font-semibold text-[#30352F] hover:bg-[#F3F0E9]"
+                      >
+                        <Copy className="h-3.5 w-3.5" /> Copy
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => regenCodeMutation.mutate()}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE6DD] bg-white px-3 py-2 text-xs font-semibold text-[#30352F] hover:bg-[#F3F0E9]"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" /> New Code
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {householdData.household.members.map((m) => (
+                      <span
+                        key={m.id}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#E4EDE2]/70 px-3 py-1 text-xs font-semibold text-[#3F5D3A]"
+                      >
+                        {m.name} ({m.role})
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={joinCode}
+                      onChange={(e) => setJoinCode(e.target.value)}
+                      placeholder="Enter code to join another household (e.g. SHLF-1A2B)"
+                      className="flex-1 rounded-xl border border-[#EAE6DD] bg-[#FAF9F6] px-3.5 py-2 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={!joinCode.trim() || joinHouseholdMutation.isPending}
+                      onClick={() => joinHouseholdMutation.mutate(joinCode)}
+                      className="rounded-xl bg-[#EFEBF9] px-4 py-2 text-xs font-bold text-[#5A4B8C] hover:bg-[#e4dcf7] disabled:opacity-50"
+                    >
+                      Join
+                    </button>
+                  </div>
+                </div>
+              )}
             </form>
           )}
 

@@ -1,12 +1,13 @@
 from datetime import date, datetime, timezone
 import uuid
 from typing import Any, Optional
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.database import db
 from app.deps import get_current_user
 from app.models import InventoryActionRequest, InventoryItemCreate, InventoryItemUpdate
-from app.services.expiry import compute_freshness, estimate_expiry_date
+from app.services.expiry import classify_product, compute_freshness, estimate_expiry_date
 
 router = APIRouter(prefix="/api/items", tags=["inventory"])
 
@@ -33,6 +34,61 @@ def _log_activity(user_id: str, kind: str, title: str, detail: str) -> None:
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
     )
+
+
+@router.get("/barcode/{code}")
+async def lookup_barcode(
+    code: str,
+    current_user: dict = Depends(get_current_user),
+) -> dict:
+    """Look up a packaged product via OpenFoodFacts without fabricating results on failure."""
+    clean = "".join(ch for ch in code if ch.isdigit())
+    if len(clean) < 6:
+        raise HTTPException(status_code=400, detail="Enter a valid barcode (at least 6 digits).")
+
+    url = f"https://world.openfoodfacts.org/api/v2/product/{clean}.json"
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.get(url, headers={"User-Agent": "ShelfSense/1.0"})
+            data = resp.json()
+    except Exception:
+        return {
+            "found": False,
+            "barcode": clean,
+            "error": "Could not reach OpenFoodFacts barcode database right now. Please enter item details manually.",
+        }
+
+    if data.get("status") != 1 or not data.get("product"):
+        return {
+            "found": False,
+            "barcode": clean,
+            "error": f"No product found for barcode {clean}. Please enter item details manually.",
+        }
+
+    prod = data["product"]
+    name = (prod.get("product_name") or prod.get("generic_name") or "").strip()
+    if not name:
+        return {
+            "found": False,
+            "barcode": clean,
+            "error": f"Barcode {clean} returned an incomplete listing. Please enter item name manually.",
+        }
+
+    brand = (prod.get("brands") or "").split(",")[0].strip()
+    full_name = f"{brand} {name}".strip() if brand and brand.lower() not in name.lower() else name
+    item_type, category, _, reason = classify_product(full_name)
+    qty_text = (prod.get("quantity") or "unit").strip()
+
+    return {
+        "found": True,
+        "barcode": clean,
+        "name": full_name[:120],
+        "item_type": item_type,
+        "category": category,
+        "unit": qty_text[:28] or "unit",
+        "expiry_hint": reason,
+        "source": "OpenFoodFacts",
+    }
 
 
 @router.get("")

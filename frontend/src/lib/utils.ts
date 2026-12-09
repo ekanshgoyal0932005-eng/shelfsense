@@ -1,16 +1,19 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import { useAppStore } from '@/store/useAppStore'
 import type { FreshnessLevel } from '@/types'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function formatCurrency(amount: number, currency = 'INR'): string {
+export function formatCurrency(amount: number, currency?: string): string {
+  const activeCurrency = currency || useAppStore.getState().currency || 'INR'
+  const locale = activeCurrency === 'INR' ? 'en-IN' : 'en-US'
   try {
-    return new Intl.NumberFormat('en-IN', {
+    return new Intl.NumberFormat(locale, {
       style: 'currency',
-      currency,
+      currency: activeCurrency,
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(amount)

@@ -70,7 +70,14 @@ test.describe('ShelfSense End-to-End Verification', () => {
     await expect(page.getByText('Step-by-Step Instructions')).toBeVisible()
     await page.getByRole('button', { name: 'Close', exact: true }).click()
 
-    // 7. Savings & Waste Analytics
+    // 7. Smart Shopping List
+    await page.getByRole('link', { name: 'Shopping List' }).click()
+    await expect(page.getByRole('heading', { name: 'Smart Shopping List' })).toBeVisible()
+    await page.getByPlaceholder('e.g., Fresh Paneer or Oat Milk').fill('Organic Paneer Block')
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(page.getByText('Organic Paneer Block')).toBeVisible()
+
+    // 8. Savings & Waste Analytics
     await page.getByRole('link', { name: 'Savings & Waste' }).click()
     await expect(page.getByRole('heading', { name: 'Savings & Waste Analytics' })).toBeVisible()
     await page.getByRole('button', { name: 'weekly' }).click()
@@ -81,6 +88,7 @@ test.describe('ShelfSense End-to-End Verification', () => {
     await expect(page.getByText('Notifications & Reminders')).toBeVisible()
     await page.getByRole('link', { name: 'Settings' }).click()
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+    await expect(page.getByText('Household Sharing & Members')).toBeVisible()
     await page.getByRole('button', { name: 'Notifications', exact: true }).click()
     await expect(page.getByText('Reminder & Alert Rules')).toBeVisible()
 

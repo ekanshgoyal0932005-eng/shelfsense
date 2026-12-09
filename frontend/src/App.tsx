@@ -12,6 +12,7 @@ import { MedicinesPage } from '@/pages/MedicinesPage'
 import { ScannerPage } from '@/pages/ScannerPage'
 import { CalendarPage } from '@/pages/CalendarPage'
 import { RecipesPage } from '@/pages/RecipesPage'
+import { ShoppingListPage } from '@/pages/ShoppingListPage'
 import { AnalyticsPage } from '@/pages/AnalyticsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { ForgotPasswordPage, LoginPage, SignupPage } from '@/pages/AuthPages'
@@ -28,7 +29,7 @@ const queryClient = new QueryClient({
 
 function AnimatedAppRoutes() {
   const location = useLocation()
-  const { user, isSignedOut, setAuth } = useAppStore()
+  const { user, isSignedOut, setAuth, setCurrency } = useAppStore()
 
   useEffect(() => {
     if (!user && !isSignedOut) {
@@ -36,7 +37,14 @@ function AnimatedAppRoutes() {
         .then((res) => setAuth(null, res.user))
         .catch(() => {})
     }
-  }, [user, isSignedOut, setAuth])
+    if (!isSignedOut) {
+      apiFetch<{ settings: { currency?: string } }>('/settings')
+        .then((res) => {
+          if (res.settings?.currency) setCurrency(res.settings.currency)
+        })
+        .catch(() => {})
+    }
+  }, [user, isSignedOut, setAuth, setCurrency])
 
   const isAuthRoute = ['/login', '/signup', '/forgot-password'].includes(location.pathname)
 
@@ -62,6 +70,7 @@ function AnimatedAppRoutes() {
           <Route path="/scanner" element={<ScannerPage />} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/recipes" element={<RecipesPage />} />
+          <Route path="/shopping" element={<ShoppingListPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

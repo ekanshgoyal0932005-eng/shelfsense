@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends
+import secrets
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from app.database import db
 from app.deps import get_current_user
@@ -6,6 +8,35 @@ from app.models import SettingsUpdateRequest
 from app.seed import seed_household_data
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
+
+
+class JoinHouseholdRequest(BaseModel):
+    invite_code: str
+
+
+def _ensure_household(user: dict) -> dict:
+    col = db.collection("households")
+    hid = user.get("household_id") or f"hh-{user['id']}"
+    doc = col.find_one({"id": hid})
+    if not doc:
+        code = f"SHLF-{secrets.token_hex(2).upper()}"
+        doc = {
+            "id": hid,
+            "name": user.get("household_name") or "My Household",
+            "invite_code": code,
+            "owner_id": user["id"],
+            "members": [
+                {
+                    "id": user["id"],
+                    "name": user.get("name", "Member"),
+                    "email": user.get("email", ""),
+                    "role": "Owner",
+                }
+            ],
+        }
+        col.insert_one(doc)
+        db.collection("users").update_one({"id": user["id"]}, {"$set": {"household_id": hid}})
+    return doc
 
 
 @router.get("")
@@ -85,3 +116,51 @@ def clear_inventory(current_user: dict = Depends(get_current_user)) -> dict:
     db.collection("activities").delete_many({"user_id": user_id})
     db.collection("notifications").delete_many({"user_id": user_id})
     return {"cleared": True}
+
+
+@router.get("/household")
+def get_household(current_user: dict = Depends(get_current_user)) -> dict:
+    return {"household": _ensure_household(current_user)}
+
+
+@router.post("/household/regenerate-code")
+def regenerate_household_code(current_user: dict = Depends(get_current_user)) -> dict:
+    doc = _ensure_household(current_user)
+    new_code = f"SHLF-{secrets.token_hex(2).upper()}"
+    db.collection("households").update_one({"id": doc["id"]}, {"$set": {"invite_code": new_code}})
+    updated = db.collection("households").find_one({"id": doc["id"]})
+    return {"household": updated}
+
+
+@router.post("/household/join")
+def join_household(
+    payload: JoinHouseholdRequest,
+    current_user: dict = Depends(get_current_user),
+) -> dict:
+    code = payload.invite_code.strip().upper()
+    target = db.collection("households").find_one({"invite_code": code})
+    if not target:
+        raise HTTPException(status_code=404, detail="Invalid household invite code.")
+
+    members = target.get("members", [])
+    if not any(m.get("id") == current_user["id"] for m in members):
+        members.append(
+            {
+                "id": current_user["id"],
+                "name": current_user.get("name", "Member"),
+                "email": current_user.get("email", ""),
+                "role": "Member",
+            }
+        )
+        db.collection("households").update_one({"id": target["id"]}, {"$set": {"members": members}})
+
+    db.collection("users").update_one(
+        {"id": current_user["id"]},
+        {"$set": {"household_id": target["id"], "household_name": target["name"]}},
+    )
+    db.collection("settings").update_one(
+        {"user_id": current_user["id"]},
+        {"$set": {"household_name": target["name"]}},
+    )
+    updated = db.collection("households").find_one({"id": target["id"]})
+    return {"household": updated}

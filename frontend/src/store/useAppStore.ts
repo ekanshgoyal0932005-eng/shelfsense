@@ -17,6 +17,7 @@ interface AppState {
   mobileNavOpen: boolean
   rightPanelOpen: boolean
   accentTheme: 'sage' | 'lavender' | 'peach'
+  currency: string
   reducedMotion: boolean
   toasts: ToastMessage[]
   setAuth: (token: string | null, user: User | null) => void
@@ -25,6 +26,7 @@ interface AppState {
   setMobileNavOpen: (open: boolean) => void
   setRightPanelOpen: (open: boolean) => void
   setAccentTheme: (theme: 'sage' | 'lavender' | 'peach') => void
+  setCurrency: (currency: string) => void
   setReducedMotion: (val: boolean) => void
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void
   dismissToast: (id: string) => void
@@ -40,6 +42,7 @@ export const useAppStore = create<AppState>()(
       mobileNavOpen: false,
       rightPanelOpen: true,
       accentTheme: 'sage',
+      currency: 'INR',
       reducedMotion: false,
       toasts: [],
       setAuth: (token, user) => set({ token, user, isSignedOut: false }),
@@ -48,6 +51,7 @@ export const useAppStore = create<AppState>()(
       setMobileNavOpen: (mobileNavOpen) => set({ mobileNavOpen }),
       setRightPanelOpen: (rightPanelOpen) => set({ rightPanelOpen }),
       setAccentTheme: (accentTheme) => set({ accentTheme }),
+      setCurrency: (currency) => set({ currency }),
       setReducedMotion: (reducedMotion) => set({ reducedMotion }),
       pushToast: (toast) =>
         set((state) => {
@@ -67,6 +71,7 @@ export const useAppStore = create<AppState>()(
         user: state.user,
         isSignedOut: state.isSignedOut,
         accentTheme: state.accentTheme,
+        currency: state.currency,
         reducedMotion: state.reducedMotion,
       }),
     },
