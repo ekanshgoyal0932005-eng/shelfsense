@@ -1,6 +1,9 @@
 from datetime import date, datetime, timedelta, timezone
+import threading
 from app.database import db
 from app.security import hash_password
+
+_seed_lock = threading.Lock()
 
 
 def _d(offset_days: int) -> str:
@@ -12,6 +15,11 @@ def _ts(offset_hours: int) -> str:
 
 
 def seed_household_data(user_id: str = "demo-user", force: bool = False) -> None:
+    with _seed_lock:
+        _seed_household_data_locked(user_id=user_id, force=force)
+
+
+def _seed_household_data_locked(user_id: str = "demo-user", force: bool = False) -> None:
     items_col = db.collection("items")
     receipts_col = db.collection("receipts")
     activities_col = db.collection("activities")
@@ -25,6 +33,7 @@ def seed_household_data(user_id: str = "demo-user", force: bool = False) -> None
         activities_col.delete_many({"user_id": user_id})
         notifications_col.delete_many({"user_id": user_id})
         settings_col.delete_many({"user_id": user_id})
+        db.collection("shopping_list").delete_many({"user_id": user_id})
 
     if user_id == "demo-user" and not users_col.find_one({"id": "demo-user"}):
         users_col.insert_one(

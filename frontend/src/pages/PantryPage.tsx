@@ -244,7 +244,7 @@ export function PantryPage() {
                       className="absolute inset-0 rounded-lg bg-white shadow-sm"
                     />
                   )}
-                  <span className="relative z-10">{tab === 'active' ? 'In Stock' : 'Consumed / Wasted'}</span>
+                  <span className="relative z-10">{tab === 'active' ? 'In Stock' : 'Used / Wasted'}</span>
                 </button>
               ))}
             </div>
@@ -473,7 +473,7 @@ export function PantryPage() {
                           onClick={() => consumeMutation.mutate(item)}
                           className="inline-flex items-center gap-1 rounded-xl bg-[#E4EDE2] px-2.5 py-1.5 text-xs font-semibold text-[#3F5D3A] hover:bg-[#d6e4d3] transition-colors"
                         >
-                          <Check className="h-3.5 w-3.5" /> Consumed
+                          <Check className="h-3.5 w-3.5" /> Mark Used
                         </motion.button>
                         <motion.button
                           type="button"
